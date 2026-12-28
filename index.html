@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -46,8 +47,31 @@
     .drop img { width: 100%; height: 126px; object-fit: contain; border-radius: 9px; display: none; }
     .plus { color: var(--accent-2); font-size: 2rem; line-height: 1; }
     .drop small { color: var(--muted); }
-    input[type=file] { display: none; }
-    .choose-btn { width: 100%; margin-bottom: 8px; border-radius: 12px; }
+    /* Keep the native file control visible and tappable. Some iPhone Safari
+       versions do not open the picker for display:none inputs triggered by JS. */
+    input[type=file] {
+      display: block;
+      width: 100%;
+      min-height: 46px;
+      margin: 0 0 10px;
+      padding: 9px;
+      border: 1px solid rgba(201,220,255,.35);
+      border-radius: 12px;
+      background: rgba(255,255,255,.07);
+      color: var(--text);
+      font: inherit;
+      font-size:  .85rem;
+    }
+    input[type=file]::file-selector-button {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 11px;
+      margin-right: 9px;
+      background: var(--accent-2);
+      color: #10203b;
+      font: inherit;
+      font-weight: 700;
+    }
     .button-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
     button {
       appearance: none; border: 1px solid var(--line); border-radius: 999px; padding: 11px 16px;
@@ -74,6 +98,20 @@
     .manual-controls button { border-radius: 12px; }
     .status { min-height: 1.5em; color: var(--warn); font-size: .88rem; margin: 12px 2px 0; line-height: 1.4; }
     .note { color: var(--muted); font-size: .78rem; line-height: 1.5; margin: 18px 2px 0; }
+    .align-panel { margin-top: 18px; }
+    .align-help { color: var(--muted); font-size: .88rem; line-height: 1.5; margin: 0 0 14px; }
+    .align-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .align-card { min-width: 0; background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+    .align-card h3 { margin: 0 0 12px; font-size: .95rem; }
+    .range-row { margin: 10px 0; }
+    .range-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); margin-bottom: 5px; }
+    .range-label output { color: var(--text); font-variant-numeric: tabular-nums; }
+    input[type=range] { width: 100%; accent-color: var(--accent); }
+    .align-card button { width: 100%; margin-top: 5px; padding: 9px 12px; }
+    .guide-toggle { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; color: var(--muted); font-size: .85rem; }
+    .guide-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+    .viewer.guides::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .7; background: linear-gradient(to right, transparent calc(50% - .5px), rgba(255,255,255,.6) 50%, transparent calc(50% + .5px)), linear-gradient(to bottom, transparent calc(50% - .5px), rgba(255,255,255,.6) 50%, transparent calc(50% + .5px)); }
+    .viewer.guides::before { content: ""; position: absolute; z-index: 2; width: 38%; aspect-ratio: 1; border: 1px solid rgba(255,255,255,.65); border-radius: 50%; pointer-events: none; }
     .hidden { display: none !important; }
     @media (max-width: 520px) {
       main { padding: 22px 13px 36px; }
@@ -98,25 +136,23 @@
       <div class="uploads">
         <div class="upload-card">
           <label class="title" for="fileA">Photograph A</label>
-          <button class="choose-btn" id="chooseA" type="button">Choose first photo</button>
+          <input id="fileA" type="file" accept="image/*" aria-label="Choose first photo">
           <div class="drop" aria-live="polite">
             <span class="plus" id="plusA">＋</span>
             <span id="labelA">No photo selected</span>
             <small id="hintA">JPG, PNG or WebP</small>
             <img id="thumbA" alt="Preview of photograph A">
           </div>
-          <input id="fileA" type="file" accept="image/*">
         </div>
         <div class="upload-card">
           <label class="title" for="fileB">Photograph B</label>
-          <button class="choose-btn" id="chooseB" type="button">Choose second photo</button>
+          <input id="fileB" type="file" accept="image/*" aria-label="Choose second photo">
           <div class="drop" aria-live="polite">
             <span class="plus" id="plusB">＋</span>
             <span id="labelB">No photo selected</span>
             <small id="hintB">JPG, PNG or WebP</small>
             <img id="thumbB" alt="Preview of photograph B">
           </div>
-          <input id="fileB" type="file" accept="image/*">
         </div>
       </div>
       <div class="button-row">
@@ -148,6 +184,29 @@
       <p class="status" id="status" role="status" aria-live="polite">Choose two photographs to activate the prototype.</p>
       <p class="note">For tilt testing, open the published HTTPS page on your phone and hold it upright in portrait orientation. Sensor permission and support vary by browser.</p>
     </section>
+
+    <section class="panel align-panel hidden" id="alignmentPanel" aria-labelledby="alignment-heading">
+      <h2 id="alignment-heading" style="font-size:1.05rem;margin:0 0 8px">3. Line up the photographs</h2>
+      <p class="align-help">Adjust each photo until the subject stays in the same place when you switch. For portraits, use the eyes or nose as your reference. Changes are applied immediately.</p>
+      <label class="guide-toggle"><input type="checkbox" id="guidesToggle"> Show centre alignment guides</label>
+      <div class="align-grid">
+        <div class="align-card">
+          <h3>Photograph A</h3>
+          <div class="range-row"><label class="range-label" for="zoomA"><span>Zoom</span><output id="zoomAValue">100%</output></label><input id="zoomA" type="range" min="80" max="200" value="100" step="1"></div>
+          <div class="range-row"><label class="range-label" for="xA"><span>Left / right</span><output id="xAValue">0</output></label><input id="xA" type="range" min="-40" max="40" value="0" step="1"></div>
+          <div class="range-row"><label class="range-label" for="yA"><span>Up / down</span><output id="yAValue">0</output></label><input id="yA" type="range" min="-40" max="40" value="0" step="1"></div>
+          <button type="button" id="resetAlignA">Reset photo A</button>
+        </div>
+        <div class="align-card">
+          <h3>Photograph B</h3>
+          <div class="range-row"><label class="range-label" for="zoomB"><span>Zoom</span><output id="zoomBValue">100%</output></label><input id="zoomB" type="range" min="80" max="200" value="100" step="1"></div>
+          <div class="range-row"><label class="range-label" for="xB"><span>Left / right</span><output id="xBValue">0</output></label><input id="xB" type="range" min="-40" max="40" value="0" step="1"></div>
+          <div class="range-row"><label class="range-label" for="yB"><span>Up / down</span><output id="yBValue">0</output></label><input id="yB" type="range" min="-40" max="40" value="0" step="1"></div>
+          <button type="button" id="resetAlignB">Reset photo B</button>
+        </div>
+      </div>
+      <p class="note">Tip: switch between A and B while adjusting. Try to keep the eyes, face or main subject in exactly the same position. These controls move and scale the whole photograph; they do not reshape it.</p>
+    </section>
   </main>
 
   <script>
@@ -165,6 +224,45 @@
       let pointerStartX = null;
       const THRESHOLD = 10;
       const STABILITY_MS = 100;
+
+      // Each photograph can be scaled and repositioned independently.
+      const alignment = {
+        A: { zoom: 100, x: 0, y: 0 },
+        B: { zoom: 100, x: 0, y: 0 }
+      };
+
+      function applyAlignment(which) {
+        const img = $('view' + which);
+        const a = alignment[which];
+        img.style.transform = `translate(${a.x}%, ${a.y}%) scale(${a.zoom / 100})`;
+        $('zoom' + which + 'Value').textContent = a.zoom + '%';
+        $('x' + which + 'Value').textContent = a.x;
+        $('y' + which + 'Value').textContent = a.y;
+      }
+
+      function setAlignment(which, key, value) {
+        alignment[which][key] = Number(value);
+        applyAlignment(which);
+      }
+
+      function resetAlignment(which) {
+        alignment[which] = { zoom: 100, x: 0, y: 0 };
+        $('zoom' + which).value = 100;
+        $('x' + which).value = 0;
+        $('y' + which).value = 0;
+        applyAlignment(which);
+      }
+
+      for (const which of ['A', 'B']) {
+        $('zoom' + which).addEventListener('input', e => setAlignment(which, 'zoom', e.target.value));
+        $('x' + which).addEventListener('input', e => setAlignment(which, 'x', e.target.value));
+        $('y' + which).addEventListener('input', e => setAlignment(which, 'y', e.target.value));
+        $('resetAlign' + which).addEventListener('click', () => resetAlignment(which));
+      }
+
+      $('guidesToggle').addEventListener('change', e => {
+        $('viewer').classList.toggle('guides', e.target.checked);
+      });
 
       const setStatus = (message, good = false) => {
         $('status').textContent = message;
@@ -193,6 +291,7 @@
         probe.onload = () => {
           files[which] = file;
           urls[which] = url;
+          resetAlignment(which);
           $('thumb' + which).src = url;
           $('thumb' + which).style.display = 'block';
           $('plus' + which).style.display = 'none';
@@ -212,8 +311,6 @@
         probe.src = url;
       }
 
-      $('chooseA').addEventListener('click', () => $('fileA').click());
-      $('chooseB').addEventListener('click', () => $('fileB').click());
       $('fileA').addEventListener('change', (event) => loadPhoto('A', event.target.files[0]));
       $('fileB').addEventListener('change', (event) => loadPhoto('B', event.target.files[0]));
 
@@ -238,6 +335,9 @@
             decodeImage($('viewB'), urls.B)
           ]);
           $('emptyView').classList.add('hidden');
+          applyAlignment('A');
+          applyAlignment('B');
+          $('alignmentPanel').classList.remove('hidden');
           $('showA').disabled = false;
           $('showB').disabled = false;
           $('tiltBtn').disabled = false;
@@ -354,6 +454,11 @@
           $('view' + which).removeAttribute('src');
           $('view' + which).classList.remove('active');
         }
+        resetAlignment('A');
+        resetAlignment('B');
+        $('alignmentPanel').classList.add('hidden');
+        $('guidesToggle').checked = false;
+        $('viewer').classList.remove('guides');
         $('prepareBtn').disabled = true;
         $('showA').disabled = true;
         $('showB').disabled = true;
