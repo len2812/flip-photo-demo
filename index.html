@@ -112,6 +112,76 @@
     .guide-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
     .viewer.guides::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .7; background: linear-gradient(to right, transparent calc(50% - .5px), rgba(255,255,255,.6) 50%, transparent calc(50% + .5px)), linear-gradient(to bottom, transparent calc(50% - .5px), rgba(255,255,255,.6) 50%, transparent calc(50% + .5px)); }
     .viewer.guides::before { content: ""; position: absolute; z-index: 2; width: 38%; aspect-ratio: 1; border: 1px solid rgba(255,255,255,.65); border-radius: 50%; pointer-events: none; }
+
+    /* Once both photos are prepared, switch to a dedicated editing layout.
+       The preview stays visible above the controls, so adjustments can be
+       made while the user watches the image. */
+    .editor-shell { display: block; }
+    .editor-reset { font-size: .78rem; padding: 8px 11px; white-space: nowrap; }
+    .editor-mode main {
+      height: 100vh;
+      height: 100dvh;
+      max-height: 100vh;
+      max-height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom));
+    }
+    .editor-mode header,
+    .editor-mode #uploadPanel { display: none !important; }
+    .editor-mode .editor-shell {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 42dvh) minmax(0, 1fr);
+      gap: 9px;
+    }
+    .editor-mode .viewer-panel {
+      min-height: 0;
+      margin: 0;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .editor-mode .viewer-head { margin-bottom: 7px; }
+    .editor-mode .viewer-head h2 { font-size: .92rem; }
+    .editor-mode .state-pill { font-size: .7rem; padding: 4px 8px; }
+    .editor-mode .viewer {
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+      aspect-ratio: auto;
+      border-radius: 12px;
+    }
+    .editor-mode .instructions,
+    .editor-mode .viewer-panel > .note { display: none; }
+    .editor-mode .manual-controls { gap: 7px; margin-top: 7px; }
+    .editor-mode .manual-controls button,
+    .editor-mode .viewer-panel .button-row button { padding: 8px 10px; font-size: .82rem; }
+    .editor-mode .viewer-panel .button-row { gap: 7px; margin-top: 7px; }
+    .editor-mode .status { margin: 5px 2px 0; min-height: 1.1em; font-size: .76rem; }
+    .editor-mode .align-panel {
+      margin: 0;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 11px;
+    }
+    .editor-mode #alignment-heading { font-size: .96rem !important; }
+    .editor-mode .align-help { font-size: .78rem; line-height: 1.35; margin-bottom: 8px; }
+    .editor-mode .guide-toggle { margin-bottom: 7px; font-size: .78rem; }
+    .editor-mode .align-grid { gap: 8px; }
+    .editor-mode .align-card { padding: 9px; }
+    .editor-mode .align-card h3 { margin-bottom: 7px; font-size: .86rem; }
+    .editor-mode .range-row { margin: 7px 0; }
+    .editor-mode .range-label { font-size: .74rem; margin-bottom: 2px; }
+    .editor-mode input[type=range] { min-height: 26px; margin: 0; }
+    .editor-mode .align-card button { margin-top: 3px; padding: 7px 8px; font-size: .76rem; }
+    .editor-mode .align-panel > .note { display: none; }
+
     .hidden { display: none !important; }
     @media (max-width: 520px) {
       main { padding: 22px 13px 36px; }
@@ -120,6 +190,15 @@
       .drop img { height: 104px; }
       .viewer { min-height: 230px; }
       .button-row button { flex: 1; }
+    }
+    @media (min-width: 760px) {
+      .editor-mode main { max-width: 1180px; margin: 0 auto; }
+      .editor-mode .editor-shell {
+        grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .editor-mode .align-panel { height: 100%; }
+      .editor-mode .viewer { min-height: 0; }
     }
   </style>
 </head>
@@ -131,7 +210,7 @@
       <p class="intro">Choose two photographs, then tilt your phone to switch instantly between them.</p>
     </header>
 
-    <section class="panel" aria-labelledby="upload-heading">
+    <section class="panel" id="uploadPanel" aria-labelledby="upload-heading">
       <h2 id="upload-heading" style="font-size:1.05rem;margin:0 0 14px">1. Choose your photographs</h2>
       <div class="uploads">
         <div class="upload-card">
@@ -162,10 +241,14 @@
       <p class="note">This first prototype processes your photographs in this browser. It does not upload or store them online.</p>
     </section>
 
+    <div class="editor-shell" id="editorShell">
     <section class="panel viewer-panel" aria-labelledby="viewer-heading">
       <div class="viewer-head">
         <h2 id="viewer-heading">2. Try the flip effect</h2>
-        <span class="state-pill" id="currentState">Waiting for photos</span>
+        <div style="display:flex;align-items:center;gap:7px">
+          <span class="state-pill" id="currentState">Waiting for photos</span>
+          <button class="editor-reset" id="editorResetBtn" type="button">Change photos</button>
+        </div>
       </div>
       <div class="viewer" id="viewer" aria-label="Interactive two-photo viewer">
         <div class="empty-view" id="emptyView">Your flip photograph will appear here.<br>Choose two photos above to begin.</div>
@@ -207,6 +290,7 @@
       </div>
       <p class="note">Tip: switch between A and B while adjusting. Try to keep the eyes, face or main subject in exactly the same position. These controls move and scale the whole photograph; they do not reshape it.</p>
     </section>
+    </div>
   </main>
 
   <script>
@@ -338,6 +422,7 @@
           applyAlignment('A');
           applyAlignment('B');
           $('alignmentPanel').classList.remove('hidden');
+          document.body.classList.add('editor-mode');
           $('showA').disabled = false;
           $('showB').disabled = false;
           $('tiltBtn').disabled = false;
@@ -439,7 +524,10 @@
       });
       viewer.addEventListener('pointercancel', () => { pointerStartX = null; });
 
+      $('editorResetBtn').addEventListener('click', () => $('resetBtn').click());
+
       $('resetBtn').addEventListener('click', () => {
+        document.body.classList.remove('editor-mode');
         stopTilt();
         for (const which of ['A', 'B']) {
           if (urls[which]) URL.revokeObjectURL(urls[which]);
