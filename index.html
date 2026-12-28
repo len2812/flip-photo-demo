@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Flip Photo — Lenticular Prototype</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #151d31;
+      --panel-2: #1d2942;
+      --text: #f5f7fb;
+      --muted: #aab5ca;
+      --accent: #8eb7ff;
+      --accent-2: #c9dcff;
+      --line: rgba(255,255,255,.13);
+      --good: #9fe0bd;
+      --warn: #ffd28a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1b2a49 0, var(--bg) 48rem);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(760px, 100%); margin: 0 auto; padding: 28px 18px 48px; }
+    header { text-align: center; margin-bottom: 24px; }
+    .eyebrow { color: var(--accent); font-size: .76rem; font-weight: 750; letter-spacing: .16em; }
+    h1 { margin: 8px 0 6px; font-size: clamp(2rem, 7vw, 3.2rem); letter-spacing: -.045em; }
+    .intro { color: var(--muted); max-width: 520px; margin: 0 auto; line-height: 1.5; }
+    .panel { background: rgba(21,29,49,.94); border: 1px solid var(--line); border-radius: 20px; padding: 18px; box-shadow: 0 18px 55px rgba(0,0,0,.22); }
+    .uploads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .upload-card { min-width: 0; }
+    .upload-card label.title { display: block; font-weight: 750; margin: 0 0 8px; }
+    .drop {
+      min-height: 148px; border: 1px dashed rgba(201,220,255,.45); border-radius: 15px;
+      background: rgba(255,255,255,.035); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 7px; padding: 10px; text-align: center;
+      cursor: pointer; overflow: hidden;
+    }
+    .drop:hover { background: rgba(142,183,255,.09); }
+    .drop img { width: 100%; height: 126px; object-fit: contain; border-radius: 9px; display: none; }
+    .plus { color: var(--accent-2); font-size: 2rem; line-height: 1; }
+    .drop small { color: var(--muted); }
+    input[type=file] { display: none; }
+    .choose-btn { width: 100%; margin-bottom: 8px; border-radius: 12px; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+    button {
+      appearance: none; border: 1px solid var(--line); border-radius: 999px; padding: 11px 16px;
+      font: inherit; font-weight: 700; color: var(--text); background: var(--panel-2); cursor: pointer;
+    }
+    button.primary { background: var(--accent-2); color: #10203b; border-color: transparent; }
+    button:disabled { opacity: .38; cursor: not-allowed; }
+    button:focus-visible, .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .viewer-panel { margin-top: 18px; }
+    .viewer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .viewer-head h2 { font-size: 1.05rem; margin: 0; }
+    .state-pill { font-size: .78rem; color: var(--good); background: rgba(159,224,189,.1); padding: 6px 10px; border-radius: 999px; }
+    .viewer {
+      width: 100%; min-height: 260px; aspect-ratio: 4 / 5; max-height: 62vh;
+      background: #080c16; border-radius: 15px; overflow: hidden; position: relative;
+      display: grid; place-items: center; touch-action: pan-y; user-select: none;
+      border: 1px solid rgba(255,255,255,.1);
+    }
+    .viewer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+    .viewer img.active { display: block; }
+    .empty-view { color: var(--muted); text-align: center; padding: 24px; line-height: 1.5; }
+    .instructions { color: var(--muted); font-size: .9rem; line-height: 1.5; margin: 12px 2px 0; }
+    .manual-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .manual-controls button { border-radius: 12px; }
+    .status { min-height: 1.5em; color: var(--warn); font-size: .88rem; margin: 12px 2px 0; line-height: 1.4; }
+    .note { color: var(--muted); font-size: .78rem; line-height: 1.5; margin: 18px 2px 0; }
+    .hidden { display: none !important; }
+    @media (max-width: 520px) {
+      main { padding: 22px 13px 36px; }
+      .panel { padding: 14px; border-radius: 17px; }
+      .drop { min-height: 126px; }
+      .drop img { height: 104px; }
+      .viewer { min-height: 230px; }
+      .button-row button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">A TWO-PHOTO EXPERIMENT</div>
+      <h1>Flip Photo</h1>
+      <p class="intro">Choose two photographs, then tilt your phone to switch instantly between them.</p>
+    </header>
+
+    <section class="panel" aria-labelledby="upload-heading">
+      <h2 id="upload-heading" style="font-size:1.05rem;margin:0 0 14px">1. Choose your photographs</h2>
+      <div class="uploads">
+        <div class="upload-card">
+          <label class="title" for="fileA">Photograph A</label>
+          <button class="choose-btn" id="chooseA" type="button">Choose first photo</button>
+          <div class="drop" aria-live="polite">
+            <span class="plus" id="plusA">＋</span>
+            <span id="labelA">No photo selected</span>
+            <small id="hintA">JPG, PNG or WebP</small>
+            <img id="thumbA" alt="Preview of photograph A">
+          </div>
+          <input id="fileA" type="file" accept="image/*">
+        </div>
+        <div class="upload-card">
+          <label class="title" for="fileB">Photograph B</label>
+          <button class="choose-btn" id="chooseB" type="button">Choose second photo</button>
+          <div class="drop" aria-live="polite">
+            <span class="plus" id="plusB">＋</span>
+            <span id="labelB">No photo selected</span>
+            <small id="hintB">JPG, PNG or WebP</small>
+            <img id="thumbB" alt="Preview of photograph B">
+          </div>
+          <input id="fileB" type="file" accept="image/*">
+        </div>
+      </div>
+      <div class="button-row">
+        <button class="primary" id="prepareBtn" disabled>Prepare flip photo</button>
+        <button id="resetBtn" type="button">Start again</button>
+      </div>
+      <p class="note">This first prototype processes your photographs in this browser. It does not upload or store them online.</p>
+    </section>
+
+    <section class="panel viewer-panel" aria-labelledby="viewer-heading">
+      <div class="viewer-head">
+        <h2 id="viewer-heading">2. Try the flip effect</h2>
+        <span class="state-pill" id="currentState">Waiting for photos</span>
+      </div>
+      <div class="viewer" id="viewer" aria-label="Interactive two-photo viewer">
+        <div class="empty-view" id="emptyView">Your flip photograph will appear here.<br>Choose two photos above to begin.</div>
+        <img id="viewA" alt="Currently displayed photograph A">
+        <img id="viewB" alt="Currently displayed photograph B">
+      </div>
+      <p class="instructions" id="instructions">Once both photographs are loaded, you can use the buttons below or swipe across the image. On a phone, enable tilt for the lenticular-style effect.</p>
+      <div class="manual-controls">
+        <button id="showA" type="button" disabled>Show photo A</button>
+        <button id="showB" type="button" disabled>Show photo B</button>
+      </div>
+      <div class="button-row">
+        <button class="primary" id="tiltBtn" type="button" disabled>Enable phone tilt</button>
+        <button id="stopTiltBtn" type="button" disabled>Turn tilt off</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite">Choose two photographs to activate the prototype.</p>
+      <p class="note">For tilt testing, open the published HTTPS page on your phone and hold it upright in portrait orientation. Sensor permission and support vary by browser.</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      const files = { A: null, B: null };
+      const urls = { A: null, B: null };
+      let active = 'A';
+      let tiltEnabled = false;
+      let baselineGamma = null;
+      let pendingSwitch = null;
+      let pendingTarget = null;
+      let pointerStartX = null;
+      const THRESHOLD = 10;
+      const STABILITY_MS = 100;
+
+      const setStatus = (message, good = false) => {
+        $('status').textContent = message;
+        $('status').style.color = good ? 'var(--good)' : 'var(--warn)';
+      };
+
+      function showImage(which) {
+        if (!files.A || !files.B) return;
+        active = which;
+        $('viewA').classList.toggle('active', which === 'A');
+        $('viewB').classList.toggle('active', which === 'B');
+        $('currentState').textContent = `Showing photo ${which}`;
+        $('showA').setAttribute('aria-pressed', String(which === 'A'));
+        $('showB').setAttribute('aria-pressed', String(which === 'B'));
+      }
+
+      function loadPhoto(which, file) {
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          setStatus('Please choose an image file.');
+          return;
+        }
+        if (urls[which]) URL.revokeObjectURL(urls[which]);
+        const url = URL.createObjectURL(file);
+        const probe = new Image();
+        probe.onload = () => {
+          files[which] = file;
+          urls[which] = url;
+          $('thumb' + which).src = url;
+          $('thumb' + which).style.display = 'block';
+          $('plus' + which).style.display = 'none';
+          $('label' + which).textContent = file.name;
+          $('hint' + which).textContent = `${probe.naturalWidth} × ${probe.naturalHeight}`;
+          if (files.A && files.B) {
+            $('prepareBtn').disabled = false;
+            setStatus('Both photographs are ready. Prepare your flip photo.', true);
+          } else {
+            setStatus(`Photograph ${which} loaded. Choose the other photograph.` , true);
+          }
+        };
+        probe.onerror = () => {
+          URL.revokeObjectURL(url);
+          setStatus('This image could not be opened by your browser. Try a JPG or PNG version.');
+        };
+        probe.src = url;
+      }
+
+      $('chooseA').addEventListener('click', () => $('fileA').click());
+      $('chooseB').addEventListener('click', () => $('fileB').click());
+      $('fileA').addEventListener('change', (event) => loadPhoto('A', event.target.files[0]));
+      $('fileB').addEventListener('change', (event) => loadPhoto('B', event.target.files[0]));
+
+      function decodeImage(img, url) {
+        img.src = url;
+        if (typeof img.decode === 'function') return img.decode();
+        return new Promise((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('Image could not be decoded'));
+        });
+      }
+
+      $('prepareBtn').addEventListener('click', async () => {
+        if (!files.A || !files.B) return;
+        const button = $('prepareBtn');
+        button.disabled = true;
+        button.textContent = 'Preparing…';
+        try {
+          // Decode both photos before enabling switching, so the first flip is immediate.
+          await Promise.all([
+            decodeImage($('viewA'), urls.A),
+            decodeImage($('viewB'), urls.B)
+          ]);
+          $('emptyView').classList.add('hidden');
+          $('showA').disabled = false;
+          $('showB').disabled = false;
+          $('tiltBtn').disabled = false;
+          showImage('A');
+          setStatus('Flip photo prepared. Use the buttons, swipe, or enable phone tilt.', true);
+        } catch (error) {
+          setStatus('One of the photographs could not be prepared. Try choosing it again.');
+        } finally {
+          button.textContent = 'Prepare flip photo';
+          button.disabled = !(files.A && files.B);
+        }
+      });
+
+      $('showA').addEventListener('click', () => showImage('A'));
+      $('showB').addEventListener('click', () => showImage('B'));
+
+      function stopTilt(message) {
+        window.removeEventListener('deviceorientation', handleOrientation);
+        tiltEnabled = false;
+        baselineGamma = null;
+        if (pendingSwitch) clearTimeout(pendingSwitch);
+        pendingSwitch = null;
+        pendingTarget = null;
+        $('tiltBtn').disabled = false;
+        $('stopTiltBtn').disabled = true;
+        if (message) setStatus(message);
+      }
+
+      function handleOrientation(event) {
+        if (!tiltEnabled || typeof event.gamma !== 'number') return;
+        if (baselineGamma === null) {
+          baselineGamma = event.gamma;
+          setStatus('Tilt calibrated. Hold the phone upright, then tilt left or right.', true);
+          return;
+        }
+        const delta = event.gamma - baselineGamma;
+        let target = null;
+        if (delta <= -THRESHOLD) target = 'A';
+        if (delta >= THRESHOLD) target = 'B';
+        if (!target || target === active) {
+          if (pendingSwitch) clearTimeout(pendingSwitch);
+          pendingSwitch = null;
+          pendingTarget = null;
+          return;
+        }
+        if (pendingSwitch && pendingTarget === target) return;
+        if (pendingSwitch) clearTimeout(pendingSwitch);
+        pendingTarget = target;
+        pendingSwitch = setTimeout(() => {
+          showImage(target);
+          pendingSwitch = null;
+          pendingTarget = null;
+        }, STABILITY_MS);
+      }
+
+      $('tiltBtn').addEventListener('click', async () => {
+        if (!files.A || !files.B) return;
+        if (!window.isSecureContext) {
+          setStatus('Tilt needs a secure HTTPS page. Use the manual buttons or swipe for now.');
+          return;
+        }
+        if (!('DeviceOrientationEvent' in window)) {
+          setStatus('This browser does not provide device orientation. Use the buttons or swipe.');
+          return;
+        }
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const permission = await DeviceOrientationEvent.requestPermission();
+            if (permission !== 'granted') {
+              setStatus('Motion permission was not granted. Use the buttons or swipe instead.');
+              return;
+            }
+          }
+          baselineGamma = null;
+          tiltEnabled = true;
+          window.addEventListener('deviceorientation', handleOrientation);
+          $('tiltBtn').disabled = true;
+          $('stopTiltBtn').disabled = false;
+          setStatus('Hold your phone upright and still for a moment to calibrate.', true);
+        } catch (error) {
+          stopTilt();
+          setStatus('Could not enable phone tilt. Check browser permission settings or use manual controls.');
+        }
+      });
+
+      $('stopTiltBtn').addEventListener('click', () => stopTilt('Phone tilt is off. You can still use the buttons or swipe.'));
+
+      const viewer = $('viewer');
+      viewer.addEventListener('pointerdown', (event) => {
+        if (!files.A || !files.B) return;
+        pointerStartX = event.clientX;
+      });
+      viewer.addEventListener('pointerup', (event) => {
+        if (pointerStartX === null) return;
+        const distance = event.clientX - pointerStartX;
+        if (distance > 35) showImage('B');
+        else if (distance < -35) showImage('A');
+        pointerStartX = null;
+      });
+      viewer.addEventListener('pointercancel', () => { pointerStartX = null; });
+
+      $('resetBtn').addEventListener('click', () => {
+        stopTilt();
+        for (const which of ['A', 'B']) {
+          if (urls[which]) URL.revokeObjectURL(urls[which]);
+          files[which] = null;
+          urls[which] = null;
+          $('file' + which).value = '';
+          $('thumb' + which).removeAttribute('src');
+          $('thumb' + which).style.display = 'none';
+          $('plus' + which).style.display = 'block';
+          $('label' + which).textContent = 'No photo selected';
+          $('hint' + which).textContent = 'JPG, PNG or WebP';
+          $('view' + which).removeAttribute('src');
+          $('view' + which).classList.remove('active');
+        }
+        $('prepareBtn').disabled = true;
+        $('showA').disabled = true;
+        $('showB').disabled = true;
+        $('tiltBtn').disabled = true;
+        $('stopTiltBtn').disabled = true;
+        $('emptyView').classList.remove('hidden');
+        $('currentState').textContent = 'Waiting for photos';
+        setStatus('Choose two photographs to activate the prototype.');
+      });
+
+    })();
+  </script>
+</body>
+</html>
